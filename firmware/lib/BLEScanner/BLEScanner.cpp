@@ -169,24 +169,26 @@ std::vector<BeaconData> BLEScanner::getBeacons() {
 }
 
 BeaconData* BLEScanner::getBeacon(const String& uuid) {
-    // Hinweis: Zeiger bleibt gueltig bis clearOldBeacons() (laeuft im selben Task wie die UI)
+    // map insertion does not invalidate references; clearOldBeacons() can erase the entry.
+    xSemaphoreTake(mutex, portMAX_DELAY);
     auto it = beacons.find(uuid);
-    if (it != beacons.end()) {
-        return &it->second;
-    }
-    return nullptr;
+    BeaconData* result = (it != beacons.end()) ? &it->second : nullptr;
+    xSemaphoreGive(mutex);
+    return result;
 }
 
 BeaconData* BLEScanner::getNearestBeacon() {
     BeaconData* nearest = nullptr;
     int8_t maxRSSI = -128;
     
+    xSemaphoreTake(mutex, portMAX_DELAY);
     for (auto& pair : beacons) {
         if (pair.second.rssi > maxRSSI) {
             maxRSSI = pair.second.rssi;
             nearest = &pair.second;
         }
     }
+    xSemaphoreGive(mutex);
     
     return nearest;
 }
@@ -259,7 +261,7 @@ void BLEScanner::AdvertisedDeviceCallbacks::onResult(NimBLEAdvertisedDevice* adv
 
     // 1) Roh-Paket in die Queue (nie blockieren; bei voller Queue zaehlen wir Verluste)
     if (xQueueSend(scanner->sampleQueue, &sample, 0) != pdTRUE) {
-        scanner->dropped++;
+        scanner->dropped = scanner->dropped + 1;
     }
 
     // 2) Beacon-Liste fuer die UI (nur wenn gebraucht)

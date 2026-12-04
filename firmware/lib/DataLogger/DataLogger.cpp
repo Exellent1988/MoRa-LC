@@ -218,7 +218,7 @@ bool DataLogger::appendLine(File& f, const char* path, const String& line) {
         if (f) {
             size_t n = f.println(line);
             f.flush();
-            if (n >= line.length()) {
+            if (n >= line.length() + 1) {  // at least one newline was written
                 lastWriteFailed = false;
                 return true;
             }

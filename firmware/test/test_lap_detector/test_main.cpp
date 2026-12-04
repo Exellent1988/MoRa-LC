@@ -74,10 +74,11 @@ static void test_dwell_near_line_counts_once() {
         int8_t r = (i % 2) ? -62 : -70;  // EMA bleibt ~ -66..-64, nie < far
         uint32_t t; if (d.onSample(1000 + i * 100, r, t)) laps++;
     }
-    d.tick(20000, ts);
-    // genau eine Runde (beim Verlassen), nicht pro Wackler
-    uint32_t t2; int extra = d.tick(30000, t2) ? 1 : 0;
-    CHECK(laps + 1 + extra <= 2);
+    CHECK(laps == 0);  // Wackeln um near ist noch keine Runde
+    CHECK(d.tick(20000, ts));  // Timeout schliesst die Durchfahrt ab
+    CHECK(d.state() == LapDetector::AWAY);
+    uint32_t t2;
+    CHECK(!d.tick(30000, t2));  // kein zweiter Lap aus demselben Aufenthalt
 }
 
 static void test_ten_teams_interleaved() {
